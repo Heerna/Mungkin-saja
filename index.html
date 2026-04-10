@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Buka kalau berani...</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  font-family: 'Courier New', monospace;
+  background: #0a0a0a;
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  position: relative;
+}
+#scanlines {
+  position: fixed; inset: 0;
+  background: repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(0,0,0,0.25) 2px, rgba(0,0,0,0.25) 4px);
+  pointer-events: none;
+  z-index: 100;
+}
+#app {
+  width: 100%;
+  max-width: 480px;
+  padding: 2rem;
+  text-align: center;
+  position: relative;
+  z-index: 2;
+}
+
+/* ===== LOADING SCREEN ===== */
+#screen-loading { color: #00ff41; }
+#loading-label { font-size: 10px; letter-spacing: 4px; color: #333; margin-bottom: 2.5rem; }
+#loading-text { font-size: 13px; color: #00ff41; margin-bottom: 1.5rem; min-height: 20px; }
+#loading-bar-wrap {
+  width: 260px; height: 6px;
+  background: #111; border: 1px solid #00ff4122;
+  border-radius: 3px; margin: 0 auto 1rem;
+}
+#loading-bar { height: 100%; width: 0%; background: #00ff41; border-radius: 3px; transition: width 0.08s; }
+#loading-pct { font-size: 11px; color: #00ff4177; }
+
+/* ===== QUESTION SCREEN ===== */
+#screen-question { display: none; }
+.q-warn { font-size: 10px; letter-spacing: 3px; color: #660000; margin-bottom: 2rem; }
+#q-img { font-size: 72px; display: block; margin-bottom: 1.5rem; animation: wobble 2s ease-in-out infinite; }
+@keyframes wobble {
+  0%,100% { transform: rotate(-4deg) scale(1); }
+  50% { transform: rotate(4deg) scale(1.06); }
+}
+#q-text {
+  font-size: 17px; color: #cc0000; line-height: 1.5;
+  margin-bottom: 0.5rem;
+  animation: glitch 3s infinite;
+}
+@keyframes glitch {
+  0%,89%,100% { text-shadow: none; transform: none; }
+  91% { text-shadow: -2px 0 #ff0000; transform: translateX(2px); }
+  93% { text-shadow: 2px 0 #0044ff; transform: translateX(-2px); }
+  95% { text-shadow: none; }
+}
+#q-sub {
+  font-size: 11px; color: #550000; letter-spacing: 1px;
+  margin-bottom: 2rem;
+  animation: blink 1.2s step-end infinite;
+}
+@keyframes blink { 0%,100%{opacity:1} 50%{opacity:0} }
+.btn-wrap { display: flex; gap: 12px; justify-content: center; align-items: center; min-height: 60px; position: relative; }
+#btn-yes-h {
+  background: #cc0000; color: #fff;
+  border: none; border-radius: 6px;
+  padding: 11px 26px; font-size: 14px;
+  font-family: 'Courier New', monospace;
+  cursor: pointer; transition: background 0.2s, transform 0.1s;
+}
+#btn-yes-h:hover { background: #ff0000; transform: scale(1.05); }
+#btn-no-h {
+  background: #111; color: #555;
+  border: 1px solid #222; border-radius: 6px;
+  padding: 10px 22px; font-size: 13px;
+  font-family: 'Courier New', monospace;
+  cursor: pointer; transition: color 0.2s;
+  position: relative;
+}
+#btn-no-h:hover { color: #888; }
+
+/* ===== JUMPSCARE ===== */
+#screen-jump {
+  display: none;
+  position: fixed; inset: 0;
+  background: #ff0000;
+  z-index: 200;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+}
+#jump-face { font-size: 140px; animation: shakeFace 0.08s infinite; }
+@keyframes shakeFace {
+  0%,100% { transform: translate(0,0) rotate(0deg); }
+  25% { transform: translate(-5px, 3px) rotate(-3deg); }
+  75% { transform: translate(5px, -3px) rotate(3deg); }
+}
+#jump-text {
+  font-size: 40px; font-weight: 900; color: white;
+  letter-spacing: 6px; margin-top: 1rem;
+  font-family: Impact, sans-serif;
+  text-shadow: 0 4px 20px rgba(0,0,0,0.4);
+  animation: shakeFace 0.08s infinite;
+}
+
+/* ===== END SCREEN ===== */
+#screen-end { display: none; }
+#end-emoji { font-size: 56px; display: block; margin-bottom: 1rem; }
+#end-title { font-size: 20px; color: #00ff41; margin-bottom: 0.75rem; }
+#end-sub { font-size: 12px; color: #444; line-height: 1.8; margin-bottom: 1.5rem; }
+#replay-btn {
+  background: none; border: 1px solid #00ff4144;
+  color: #00ff4177; padding: 9px 22px;
+  border-radius: 6px; font-family: 'Courier New', monospace;
+  font-size: 12px; cursor: pointer; transition: all 0.2s;
+}
+#replay-btn:hover { border-color: #00ff41; color: #00ff41; }
+</style>
+</head>
+<body>
+<div id="scanlines"></div>
+<div id="app">
+
+  <!-- LOADING -->
+  <div id="screen-loading">
+    <p id="loading-label">SISTEM MEMUAT DATA...</p>
+    <p id="loading-text">Menginisialisasi...</p>
+    <div id="loading-bar-wrap"><div id="loading-bar"></div></div>
+    <p id="loading-pct">0%</p>
+  </div>
+
+  <!-- QUESTION -->
+  <div id="screen-question">
+    <p class="q-warn">⚠ &nbsp; P E R I N G A T A N &nbsp; ⚠</p>
+    <span id="q-img">👁️</span>
+    <p id="q-text">Kamu sudah terlambat.<br>Tapi aku masih bisa<br>memberimu satu pilihan.</p>
+    <p id="q-sub">▶ &nbsp; P I L I H &nbsp; S E K A R A N G &nbsp; ◀</p>
+    <div class="btn-wrap" id="btn-wrap">
+      <button id="btn-yes-h" onclick="handleYes()">Aku siap 😈</button>
+      <button id="btn-no-h" onclick="handleNo()">Tidak...</button>
+    </div>
+  </div>
+
+  <!-- JUMPSCARE -->
+  <div id="screen-jump">
+    <span id="jump-face">💀</span>
+    <p id="jump-text">BOO!</p>
+  </div>
+
+  <!-- END -->
+  <div id="screen-end">
+    <span id="end-emoji">😮‍💨</span>
+    <p id="end-title">Horor sudah berlalu.</p>
+    <p id="end-sub">Santai... itu cuma iseng 😈<br>Tapi kamu udah kena jebakan sekarang lho.</p>
+    <button id="replay-btn" onclick="restart()">Ulangi penyiksaan ↩</button>
+  </div>
+
+</div>
+
+<script>
+const msgs = [
+  "Menginisialisasi...",
+  "Memuat data pengguna...",
+  "Memeriksa koneksi jaringan...",
+  "Menganalisis lokasi kamu...",
+  "Memindai perangkat...",
+  "Hampir selesai...",
+  "Mempersiapkan sesuatu untukmu...",
+];
+
+let pct = 0, msgIdx = 0, noCount = 0, loadIv;
+
+function startLoading() {
+  pct = 0; msgIdx = 0;
+  document.getElementById('loading-bar').style.width = '0%';
+  document.getElementById('loading-pct').textContent = '0%';
+  document.getElementById('loading-text').textContent = msgs[0];
+
+  loadIv = setInterval(() => {
+    const spd = pct < 40 ? 2 : pct < 78 ? 1 : pct < 92 ? 1.6 : 0.25;
+    pct = Math.min(100, pct + spd * (0.8 + Math.random() * 0.4));
+    document.getElementById('loading-bar').style.width = pct + '%';
+    document.getElementById('loading-pct').textContent = Math.floor(pct) + '%';
+    const ni = Math.floor((pct / 100) * msgs.length);
+    if (ni !== msgIdx && ni < msgs.length) {
+      msgIdx = ni;
+      document.getElementById('loading-text').textContent = msgs[msgIdx];
+    }
+    if (pct >= 100) { clearInterval(loadIv); setTimeout(showQuestion, 700); }
+  }, 60);
+}
+
+function showQuestion() {
+  document.getElementById('screen-loading').style.display = 'none';
+  document.getElementById('screen-question').style.display = 'block';
+  document.body.style.background = '#0d0000';
+}
+
+function handleYes() {
+  document.getElementById('screen-question').style.display = 'none';
+  const js = document.getElementById('screen-jump');
+  js.style.display = 'flex';
+
+  try {
+    const ctx = new AudioContext();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.connect(gain); gain.connect(ctx.destination);
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(60, ctx.currentTime);
+    osc.frequency.exponentialRampToValueAtTime(500, ctx.currentTime + 0.3);
+    gain.gain.setValueAtTime(0.35, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.6);
+    osc.start(); osc.stop(ctx.currentTime + 0.6);
+  } catch(e) {}
+
+  setTimeout(() => {
+    js.style.display = 'none';
+    document.getElementById('screen-end').style.display = 'block';
+    document.body.style.background = '#0a0a0a';
+  }, 1800);
+}
+
+function handleNo() {
+  noCount++;
+  const btn = document.getElementById('btn-no-h');
+  const wrap = document.getElementById('btn-wrap');
+
+  btn.style.position = 'absolute';
+  btn.style.left = (10 + Math.random() * 60) + '%';
+  btn.style.top = (Math.random() * 80 - 40) + 'px';
+  btn.style.zIndex = 5;
+
+  const texts = [
+    "Kamu tidak bisa kabur...",
+    "Dia selalu mengawasimu...",
+    "Semakin kamu lari, semakin dekat dia...",
+    "Sudah terlambat untuk berbalik...",
+  ];
+  document.getElementById('q-text').textContent = texts[Math.min(noCount - 1, texts.length - 1)];
+  document.getElementById('q-img').textContent = ['😈','🕷️','🩸','💀'][Math.min(noCount - 1, 3)];
+}
+
+function restart() {
+  noCount = 0;
+  document.getElementById('screen-end').style.display = 'none';
+  document.getElementById('screen-question').style.display = 'none';
+  document.getElementById('btn-no-h').style = '';
+  document.getElementById('q-text').textContent = "Kamu sudah terlambat.\nTapi aku masih bisa\nmemberimu satu pilihan.";
+  document.getElementById('q-img').textContent = '👁️';
+  document.getElementById('screen-loading').style.display = 'block';
+  document.body.style.background = '#0a0a0a';
+  startLoading();
+}
+
+startLoading();
+</script>
+</body>
+</html>
